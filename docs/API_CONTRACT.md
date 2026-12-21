@@ -163,6 +163,7 @@ export interface MatchState {            // GET /api/matches/{id}  and WS "state
 | GET | `/api/matches/{id}/pgn` | – | `text/plain` all games |
 | GET | `/api/games/{game_id}/pgn` | – | `text/plain` |
 | GET | `/api/games/{game_id}` | – | stored game detail incl. moves & evals |
+| GET | `/api/games/{game_id}/review` | – | post-game review: key moments, per-side summary, eval series |
 | GET | `/api/analytics/summary` | – | see `docs/METRICS.md` |
 | GET | `/api/analytics/leaderboard` | – | rows per participant |
 | GET | `/api/export/games.{csv,json}` | – | export |

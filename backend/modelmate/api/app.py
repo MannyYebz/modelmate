@@ -15,6 +15,7 @@ from fastapi.responses import PlainTextResponse, Response
 from .. import __version__
 from ..agents.registry import list_agents
 from ..analytics.metrics import participant_stats, summary
+from ..analytics.review import game_review
 from ..config import get_settings
 from ..logging_setup import configure_logging, get_logger
 from ..manager import MatchManager, MatchRunner
@@ -147,6 +148,13 @@ def create_app(database_url: str | None = None) -> FastAPI:
             "invalid_attempts": [{c: getattr(i, c) for c in ("ply", "color", "attempt", "kind", "reason", "raw")}
                                  for i in row.invalid_attempts],
         }
+
+    @app.get("/api/games/{game_id}/review")
+    async def review(game_id: str) -> dict:
+        row = await asyncio.to_thread(repo.get_game, game_id)
+        if not row:
+            raise HTTPException(404, "game not found")
+        return game_review(row)
 
     # ------------------------------------------------------------------ analytics
     @app.get("/api/analytics/leaderboard")

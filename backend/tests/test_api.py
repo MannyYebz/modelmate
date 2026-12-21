@@ -73,3 +73,19 @@ def test_pause_resume_stop(client):
     assert client.post(f"/api/matches/{mid}/resume").json()["status"] == "running"
     assert client.post(f"/api/matches/{mid}/stop").json()["status"] == "stopped"
     assert client.get("/api/matches/active").json()["match_id"] == mid
+
+
+def test_post_game_review(client):
+    cfg = {"white": {"kind": "heuristic", "options": {"think_ms": 0}},
+           "black": {"kind": "random", "options": {"think_ms": 0}}, "move_delay_ms": 0, "eval_depth": 6, "seed": 2}
+    mid = client.post("/api/matches", json=cfg).json()["match_id"]
+    import time
+    for _ in range(300):
+        st = client.get(f"/api/matches/{mid}").json()
+        if st["status"] == "finished":
+            break
+        time.sleep(0.1)
+    gid = st["games"][0]["game_id"]
+    rv = client.get(f"/api/games/{gid}/review").json()
+    assert set(rv["sides"]) == {"white", "black"} and rv["key_moments"]
+    assert all(k["cp_loss"] is not None for k in rv["key_moments"])

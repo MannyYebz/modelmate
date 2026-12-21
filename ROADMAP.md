@@ -10,7 +10,8 @@ structured move validation, error recovery and retries, token accounting, spendi
 
 ## Milestone 3: Independent evaluation ✅ (core)
 Spectator Stockfish, live eval bar, eval history graph, cp loss, quality labels, approximate accuracy.
-- [ ] Dedicated post-game review screen (key moments, biggest swings, side-by-side commentary vs. engine line)
+- [x] Post-game review API (`/api/games/{id}/review`): key moments, per-side summary
+- [ ] Dedicated post-game review screen in the UI
 
 ## Milestone 4: Research platform 🚧
 - [x] Round-robin and best-of-N tournaments (CLI), paired openings, color alternation
