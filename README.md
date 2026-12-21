@@ -11,6 +11,9 @@ honest, documented evaluation metrics.
 
 <p align="center"><img src="docs/screenshots/mobile.png" width="320" alt="Mobile layout"></p>
 
+**Demo:** [docs/demo/random-vs-random.mp4](docs/demo/random-vs-random.mp4): a recorded Random-vs-Random game played
+end to end through the UI (339 plies, draw by threefold repetition), with its [PGN](docs/demo/random-vs-random.pgn).
+
 ## Features
 - **Competitors** behind one `ChessAgent` interface: OpenAI (Responses API, structured output),
   Anthropic Claude (structured output, adaptive thinking with configurable effort), any local model
