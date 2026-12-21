@@ -121,7 +121,7 @@ export interface GameState {
   moves: MoveRecord[];
   evals: EvalRecord[];
   thinking: Color | null;                // whose agent call is in flight
-  turn_started_at: number | null;        // epoch ms; for client-side clock interpolation
+  turn_started_at: number | null;        // epoch ms when the in-flight agent call began; null when no clock is running
   in_check: boolean;
   result: "1-0" | "0-1" | "1/2-1/2" | "*";
   termination: string | null;            // "checkmate" | "stalemate" | "insufficient_material" | "threefold_repetition" | "fifty_moves" | "timeout" | "forfeit_invalid_moves" | "agent_error" | "budget_exceeded" | "stopped" | ...

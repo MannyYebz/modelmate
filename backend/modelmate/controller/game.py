@@ -302,6 +302,7 @@ class GameController:
             elapsed_ms = (time.monotonic() - t0) * 1000
             total_latency += elapsed_ms
             self.thinking = None
+            self.turn_started_at = None
 
             if player.clock_ms is not None:
                 player.clock_ms -= elapsed_ms
@@ -371,7 +372,7 @@ class GameController:
             "served_model": resp.served_model, "normalization": note,
         }
         self.moves.append(record)
-        self.turn_started_at = time.time()
+        self.turn_started_at = None  # clock only runs while an agent call is in flight
         await self.emit({"type": "move", "move": record})
         await self._evaluate(ply=record["ply"], played=move.uci(), mover_white=player.color == "white")
 
