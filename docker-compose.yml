@@ -1,0 +1,28 @@
+services:
+  backend:
+    build: ./backend
+    ports: ["8000:8000"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: sqlite:////app/data/modelmate.db
+      STOCKFISH_PATH: /usr/games/stockfish
+      # llama.cpp running on the host machine (Windows/macOS Docker Desktop)
+      LLAMACPP_BASE_URL: ${LLAMACPP_BASE_URL_DOCKER:-http://host.docker.internal:8080/v1}
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - modelmate-data:/app/data
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports: ["3000:3000"]
+    depends_on: [backend]
+
+volumes:
+  modelmate-data:

@@ -1,0 +1,11 @@
+{
+  "name": "Free bots round robin",
+  "participants": [
+    {"kind": "random", "options": {"think_ms": 0}},
+    {"kind": "heuristic", "options": {"think_ms": 0}},
+    {"kind": "stockfish", "options": {"skill_level": 0, "movetime_ms": 50}}
+  ],
+  "openings": ["Ruy Lopez", "Queen's Gambit Declined"],
+  "base": {"move_delay_ms": 0, "eval_depth": 10},
+  "seed": 42
+}

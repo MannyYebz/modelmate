@@ -1,0 +1,12 @@
+{
+  "name": "OpenAI vs Claude, paired openings (PAID - requires ALLOW_PAID_API=true)",
+  "participants": [
+    {"kind": "openai", "reasoning_effort": "medium"},
+    {"kind": "anthropic", "reasoning_effort": "medium"}
+  ],
+  "openings": ["Ruy Lopez", "Sicilian Najdorf", "Queen's Gambit Declined", "King's Indian"],
+  "base": {"move_delay_ms": 0, "eval_depth": 14, "mode": "assisted",
+           "time_control": {"initial_seconds": null, "increment_seconds": 0, "per_move_timeout_seconds": 300}},
+  "max_cost_usd": 10.0,
+  "seed": 1
+}
