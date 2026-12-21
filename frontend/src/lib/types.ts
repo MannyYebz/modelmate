@@ -1,0 +1,160 @@
+/* Copied verbatim from docs/API_CONTRACT.md — keep in sync with the backend. */
+
+export type Color = "white" | "black";
+export type AgentKind = "random" | "heuristic" | "stockfish" | "openai" | "anthropic" | "llamacpp";
+export type ExperimentMode = "assisted" | "unassisted";
+export type MatchStatus = "pending" | "running" | "paused" | "stopped" | "finished" | "error";
+export type GameStatus = "pending" | "running" | "paused" | "finished" | "aborted";
+export type PlayerStatus = "idle" | "thinking" | "moved" | "invalid" | "error" | "won" | "lost" | "drew";
+export type MoveQuality = "best" | "excellent" | "good" | "inaccuracy" | "mistake" | "blunder" | "book" | null;
+
+export interface AgentInfo {            // GET /api/agents
+  kind: AgentKind;
+  label: string;                         // "OpenAI", "Claude", "Random", ...
+  provider: string;                      // "openai" | "anthropic" | "local" | "engine" | "builtin"
+  default_model: string | null;
+  available: boolean;                    // false if key missing / engine missing / paid API not authorized
+  unavailable_reason: string | null;
+  paid: boolean;
+  reasoning_options: string[];           // e.g. ["low","medium","high"]; [] if unsupported
+}
+
+export interface AgentSpec {
+  kind: AgentKind;
+  model?: string | null;                 // overrides default_model
+  label?: string | null;
+  reasoning_effort?: string | null;
+  max_output_tokens?: number | null;
+  options?: Record<string, unknown>;     // e.g. {skill_level: 5, depth: 8} for stockfish
+}
+
+export interface TimeControl {
+  initial_seconds: number | null;        // null = untimed
+  increment_seconds: number;
+  per_move_timeout_seconds: number;      // hard cap on a single agent call
+}
+
+export interface MatchConfig {           // POST /api/matches body
+  white: AgentSpec;
+  black: AgentSpec;
+  num_games: number;                     // default 1
+  alternate_colors: boolean;             // default true
+  time_control: TimeControl;
+  move_delay_ms: number;                 // pause between moves for viewing (default 600)
+  start_fen: string | null;
+  eval_enabled: boolean;                 // default true
+  eval_depth: number;                    // default 12
+  mode: ExperimentMode;                  // default "assisted"
+  max_invalid_attempts: number;          // default 3
+  max_cost_usd: number | null;           // spending cap for whole match
+  seed: number | null;
+}
+
+export interface PlayerState {
+  color: Color;
+  agent_kind: AgentKind;
+  label: string;
+  model: string | null;
+  provider: string;
+  status: PlayerStatus;
+  clock_ms: number | null;               // remaining; null if untimed
+  tokens_in: number;
+  tokens_out: number;
+  cost_usd: number;
+  invalid_attempts: number;              // total invalid responses this game
+  last_commentary: string | null;
+  last_confidence: number | null;
+  avg_latency_ms: number | null;
+  captured: string[];                    // pieces this player has captured, e.g. ["p","n"] (lowercase = black pieces captured by white)
+}
+
+export interface MoveRecord {
+  ply: number;                           // 1-based
+  color: Color;
+  uci: string;
+  san: string;
+  fen_after: string;
+  commentary: string | null;
+  confidence: number | null;
+  latency_ms: number;
+  tokens_in: number;
+  tokens_out: number;
+  cost_usd: number;
+  attempts: number;                      // 1 = first try valid
+  clock_after_ms: number | null;
+  served_model: string | null;           // model that actually answered (may differ on provider fallback)
+}
+
+export interface EvalRecord {
+  ply: number;                           // 0 = starting position, n = after move n
+  cp: number | null;                     // white POV, clamped to +-2000 when mate
+  mate: number | null;
+  depth: number;
+  best_move_uci: string | null;          // spectator only, never sent to agents
+  cp_loss: number | null;                // for the move that produced this position (ply>=1)
+  quality: MoveQuality;
+}
+
+export interface GameState {
+  game_id: string;
+  index: number;                         // 0-based within match
+  status: GameStatus;
+  start_fen: string;
+  fen: string;
+  turn: Color;
+  white: PlayerState;
+  black: PlayerState;
+  moves: MoveRecord[];
+  evals: EvalRecord[];
+  thinking: Color | null;                // whose agent call is in flight
+  turn_started_at: number | null;        // epoch ms; for client-side clock interpolation
+  in_check: boolean;
+  result: "1-0" | "0-1" | "1/2-1/2" | "*";
+  termination: string | null;            // "checkmate" | "stalemate" | "insufficient_material" | "threefold_repetition" | "fifty_moves" | "timeout" | "forfeit_invalid_moves" | "agent_error" | "budget_exceeded" | "stopped" | ...
+  pgn: string | null;
+}
+
+export interface GameSummary {
+  game_id: string; index: number; white_label: string; black_label: string;
+  result: string; termination: string | null; plies: number;
+}
+
+export interface MatchState {            // GET /api/matches/{id}  and WS "state"
+  match_id: string;
+  status: MatchStatus;
+  config: MatchConfig;
+  current: GameState | null;
+  games: GameSummary[];
+  score: { [label: string]: number };   // points per participant label
+  total_cost_usd: number;
+  created_at: number;
+  error: string | null;
+}
+
+/* ---- Frontend-only helper types (not part of the wire contract) ---- */
+
+export interface HealthResponse {
+  status: string;
+  stockfish: boolean;
+  version: string;
+}
+
+export interface MatchListItem {
+  match_id: string;
+  status: MatchStatus;
+  created_at: number;
+  white_label: string;
+  black_label: string;
+  games: number | GameSummary[];
+}
+
+export type ServerMessage =
+  | { type: "state"; state: MatchState }
+  | { type: "move"; game_id: string; move: MoveRecord }
+  | { type: "thinking"; game_id: string; color: Color }
+  | { type: "invalid_move"; game_id: string; color: Color; attempt: number; raw: string; reason: string }
+  | { type: "evaluation"; game_id: string; eval: EvalRecord }
+  | { type: "game_over"; game_id: string; result: string; termination: string | null }
+  | { type: "match_over"; match_id: string; score: Record<string, number> }
+  | { type: "error"; message: string }
+  | { type: "pong" };
