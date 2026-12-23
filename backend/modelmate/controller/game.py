@@ -302,7 +302,7 @@ class GameController:
                 if not e.retryable:
                     max_attempts = attempt  # no point retrying auth/model-not-found errors
             except Exception as e:  # noqa: BLE001 - agent bugs are the agent's fault, not the game's
-                failure = ("api_error", f"{type(e).__name__}: {e}")
+                failure = ("api_error", f"Agent request failed ({type(e).__name__})")
             finally:
                 self._inflight = None
             elapsed_ms = (time.monotonic() - t0) * 1000

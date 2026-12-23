@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { WS_URL } from "./api";
+import { WS_URL, sessionToken } from "./api";
 import type { Color, MatchState, MoveRecord, ServerMessage } from "./types";
 
 export type ConnectionStatus = "idle" | "connecting" | "open" | "reconnecting";
@@ -62,6 +62,7 @@ export function useMatchSocket(matchId: string | null, initial: MatchState | nul
       setConnection(attempt === 0 ? "connecting" : "reconnecting");
       ws = new WebSocket(`${WS_URL}/ws/matches/${matchId}`);
       ws.onopen = () => {
+        ws?.send(JSON.stringify({ type: "authenticate", token: sessionToken() }));
         attempt = 0;
         setConnection("open");
         pingTimer = setInterval(() => {
@@ -92,10 +93,16 @@ export function useMatchSocket(matchId: string | null, initial: MatchState | nul
             break;
         }
       };
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         if (pingTimer) clearInterval(pingTimer);
         pingTimer = null;
         if (disposed) return;
+        if (event.code === 4404 || event.code === 4403) {
+          setState(null);
+          setLastError("This match is private or no longer available.");
+          setConnection("idle");
+          return;
+        }
         const delay = Math.min(8000, 500 * 2 ** attempt);
         attempt += 1;
         setConnection("reconnecting");

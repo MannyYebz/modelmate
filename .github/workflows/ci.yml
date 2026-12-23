@@ -29,6 +29,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+      - name: Build free-hosting static export
+        run: npm run build
+        env: { STATIC_EXPORT: "true", NEXT_PUBLIC_API_URL: "https://example.invalid" }
 
   docker:
     runs-on: ubuntu-latest

@@ -35,6 +35,7 @@ export interface TimeControl {
 }
 
 export interface MatchConfig {           // POST /api/matches body
+  max_plies?: number;
   white: AgentSpec;
   black: AgentSpec;
   num_games: number;                     // default 1
@@ -120,6 +121,8 @@ export interface GameSummary {
 }
 
 export interface MatchState {            // GET /api/matches/{id}  and WS "state"
+  public: boolean;
+  can_control: boolean;
   match_id: string;
   status: MatchStatus;
   config: MatchConfig;
@@ -140,6 +143,8 @@ export interface HealthResponse {
 }
 
 export interface MatchListItem {
+  public: boolean;
+  can_control: boolean;
   match_id: string;
   status: MatchStatus;
   created_at: number;

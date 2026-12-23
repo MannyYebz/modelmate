@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Header } from "./Header";
-import { api, API_URL, exportUrl, gamePgnUrl } from "@/lib/api";
+import { api, API_URL, downloadPrivate, exportUrl, gamePgnUrl } from "@/lib/api";
 import { TERMINATION_TEXT } from "@/lib/chess";
 
 /* Shapes mirror backend/modelmate/analytics/metrics.py; every field is treated as optional. */
@@ -177,10 +177,10 @@ export function Analytics() {
             </p>
           </div>
           <div className="flex gap-2">
-            <a href={exportUrl("csv")} className="h-9 rounded-[9px] bg-surface-3 px-3.5 text-[13px] leading-9 text-ink-2 hover:bg-surface-4 hover:text-ink">
+            <a href={exportUrl("csv")} onClick={(event) => { event.preventDefault(); void downloadPrivate(exportUrl("csv")); }} className="h-9 rounded-[9px] bg-surface-3 px-3.5 text-[13px] leading-9 text-ink-2 hover:bg-surface-4 hover:text-ink">
               Export CSV
             </a>
-            <a href={exportUrl("json")} className="h-9 rounded-[9px] bg-surface-3 px-3.5 text-[13px] leading-9 text-ink-2 hover:bg-surface-4 hover:text-ink">
+            <a href={exportUrl("json")} onClick={(event) => { event.preventDefault(); void downloadPrivate(exportUrl("json")); }} className="h-9 rounded-[9px] bg-surface-3 px-3.5 text-[13px] leading-9 text-ink-2 hover:bg-surface-4 hover:text-ink">
               Export JSON
             </a>
           </div>
@@ -303,7 +303,7 @@ export function Analytics() {
                           <td className="px-3 py-2.5 font-mono text-ink-4 tabular">{g.plies} ply</td>
                           <td className="px-3 py-2.5 text-ink-4">{g.mode ?? ""}</td>
                           <td className="px-5 py-2.5 text-right">
-                            <a href={gamePgnUrl(g.game_id)} className="text-[12px] text-amber hover:underline">
+                            <a href={gamePgnUrl(g.game_id)} onClick={(event) => { event.preventDefault(); void downloadPrivate(gamePgnUrl(g.game_id)); }} className="text-[12px] text-amber hover:underline">
                               PGN
                             </a>
                           </td>

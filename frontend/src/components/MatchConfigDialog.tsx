@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState, type ReactNode } from "react";
-import { api, API_URL } from "@/lib/api";
+import { api, API_URL, type Credentials } from "@/lib/api";
 import type { AgentInfo, AgentSpec, Color, MatchConfig, MatchState } from "@/lib/types";
 
 interface Props {
@@ -196,6 +196,16 @@ export function MatchConfigDialog({ open, onClose, onCreated }: Props) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [credentials, setCredentials] = useState<Credentials>({});
+  const [consent, setConsent] = useState(false);
+  const paidProviders = (["openai", "anthropic"] as const).filter(
+    (provider) => config.white.kind === provider || config.black.kind === provider,
+  );
+  const close = () => {
+    setCredentials({});
+    setConsent(false);
+    onClose();
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -217,7 +227,13 @@ export function MatchConfigDialog({ open, onClose, onCreated }: Props) {
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setCredentials({});
+        setConsent(false);
+        onClose();
+      }
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
@@ -228,15 +244,21 @@ export function MatchConfigDialog({ open, onClose, onCreated }: Props) {
 
   const whiteOk = agents?.find((a) => a.kind === config.white.kind)?.available ?? false;
   const blackOk = agents?.find((a) => a.kind === config.black.kind)?.available ?? false;
-  const canSubmit = !!agents && whiteOk && blackOk && !submitting;
+  const canSubmit = !!agents && whiteOk && blackOk && !submitting && (paidProviders.length === 0 || (
+    consent && paidProviders.every((provider) => credentials[provider]?.api_key.trim()
+      && (credentials[provider]?.input_price_per_mtok ?? 0) > 0
+      && (credentials[provider]?.output_price_per_mtok ?? 0) > 0)
+  ));
 
   const submit = async () => {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const state = await api.createMatch(config);
+      const selected: Credentials = {};
+      for (const provider of paidProviders) selected[provider] = credentials[provider];
+      const state = await api.createMatch(config, selected);
       onCreated(state);
-      onClose();
+      close();
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -253,7 +275,7 @@ export function MatchConfigDialog({ open, onClose, onCreated }: Props) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
+            onClick={close}
           />
           <motion.aside
             role="dialog"
@@ -270,7 +292,7 @@ export function MatchConfigDialog({ open, onClose, onCreated }: Props) {
                 <p className="label-caps">Configure</p>
                 <h2 className="mt-1 font-serif text-[30px] leading-none text-ink">New match</h2>
               </div>
-              <button type="button" onClick={onClose} className="rounded-md p-1.5 text-ink-3 hover:bg-surface-3 hover:text-ink" aria-label="Close">
+              <button type="button" onClick={close} className="rounded-md p-1.5 text-ink-3 hover:bg-surface-3 hover:text-ink" aria-label="Close">
                 <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
                   <path d="M6 6l12 12M18 6L6 18" />
                 </svg>
@@ -286,6 +308,12 @@ export function MatchConfigDialog({ open, onClose, onCreated }: Props) {
               {!agents && !loadError && <p className="px-6 py-10 text-[13px] text-ink-3">Loading agents…</p>}
               {agents && (
                 <>
+                  <Section title="Private by default">
+                    <p className="text-[13px] leading-relaxed text-ink-3">
+                      Only this browser can access your match until you choose Make public. Clearing browser storage
+                      loses access. Demo matches and history may disappear when the free server restarts.
+                    </p>
+                  </Section>
                   <Section title="Competitors" hint="Unavailable agents need credentials or authorization">
                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                       <PlayerPicker color="white" spec={config.white} agents={agents} onChange={(s) => set("white", s)} />
@@ -299,6 +327,47 @@ export function MatchConfigDialog({ open, onClose, onCreated }: Props) {
                       Swap colours
                     </button>
                   </Section>
+
+                  {paidProviders.length > 0 && (
+                    <Section title="Your API credentials" hint="Never saved to match history">
+                      <p className="mb-4 text-[12px] leading-relaxed text-ink-3">
+                        Keys are sent over HTTPS to this server and held in memory while your match runs.
+                        They are not stored in browser storage, the database, or application logs.
+                        Use a dedicated, limited API key. Chat subscriptions and API billing are separate.
+                      </p>
+                      {paidProviders.map((provider) => {
+                        const value = credentials[provider] ?? { api_key: "", input_price_per_mtok: 0, output_price_per_mtok: 0 };
+                        const update = (patch: Partial<typeof value>) => setCredentials((current) => ({
+                          ...current, [provider]: { ...value, ...patch },
+                        }));
+                        return (
+                          <div key={provider} className="mb-4 space-y-3">
+                            <Field label={`${provider === "openai" ? "OpenAI" : "Anthropic"} API key`}>
+                              <input type="password" autoComplete="off" spellCheck={false} className="field"
+                                value={value.api_key} onChange={(event) => update({ api_key: event.target.value })} />
+                            </Field>
+                            <div className="grid grid-cols-2 gap-3">
+                              <Field label="Input USD / million tokens">
+                                <input type="number" min="0.000001" step="any" className="field"
+                                  value={value.input_price_per_mtok || ""}
+                                  onChange={(event) => update({ input_price_per_mtok: Number(event.target.value) })} />
+                              </Field>
+                              <Field label="Output USD / million tokens">
+                                <input type="number" min="0.000001" step="any" className="field"
+                                  value={value.output_price_per_mtok || ""}
+                                  onChange={(event) => update({ output_price_per_mtok: Number(event.target.value) })} />
+                              </Field>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      <label className="flex items-start gap-2 text-[12px] leading-relaxed text-ink-3">
+                        <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
+                        I authorize API charges to my account. I checked my model and token prices with my provider.
+                        The spend cap is an estimate, checked between requests; a request may exceed it.
+                      </label>
+                    </Section>
+                  )}
 
                   <Section title="Time control">
                     <div className="grid grid-cols-3 gap-2.5">
@@ -433,7 +502,7 @@ export function MatchConfigDialog({ open, onClose, onCreated }: Props) {
             <footer className="flex items-center gap-3 border-t border-hairline px-6 py-4">
               {submitError && <p className="mr-auto line-clamp-2 text-[12px] text-[#f1b3a5]">{submitError}</p>}
               <div className="ml-auto flex gap-2">
-                <button type="button" onClick={onClose} className="h-10 rounded-[10px] px-4 text-[13px] text-ink-3 hover:bg-surface-3 hover:text-ink">
+                <button type="button" onClick={close} className="h-10 rounded-[10px] px-4 text-[13px] text-ink-3 hover:bg-surface-3 hover:text-ink">
                   Cancel
                 </button>
                 <button

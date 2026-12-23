@@ -190,3 +190,27 @@ Server -> client messages, all JSON `{type, ...}`:
 | `error` | `{message}` | |
 
 Client -> server: `{type:"ping"}` (server replies `{type:"pong"}`). Controls go through REST.
+# Browser ownership and public-demo API
+
+API clients generate a random 43–128 character URL-safe token and send it as
+`X-ModelMate-Session`. Creation requires a token. Match responses include
+`public` and `can_control`. Match list, game detail/review/PGN, analytics and exports
+are scoped to public matches plus the caller's own matches. Unauthorized direct
+reads and controls return 404. `GET /api/matches/active` is scoped to the owner.
+
+`POST /api/matches/{id}/visibility` accepts `{ "public": true }` or false and is
+owner-only. Matches start private. `GET /api/matches?public_only=true` returns only
+published matches. Publishing exposes moves, commentary, results and exports,
+not ownership tokens, API keys or control rights.
+
+WebSocket clients send `{ "type": "authenticate", "token": "..." }` as their first
+message within five seconds. An empty token permits public spectating. Access is
+checked before every outbound event; revocation closes the connection with 4404.
+Browser origins must be in `CORS_ORIGINS`. Do not send tokens in URLs.
+
+`POST /api/matches` additionally accepts a `credentials` object keyed by `openai`
+and/or `anthropic`. Each value contains `api_key`, `input_price_per_mtok` and
+`output_price_per_mtok`. Credentials are excluded from match configuration,
+snapshots and persistence. Paid matches require an estimated cap in (0, 5] USD.
+With `PUBLIC_DEMO=true`, server credentials are never used for visitor matches.
+See [deployment](DEPLOYMENT.md) for public resource limits and retention caveats.

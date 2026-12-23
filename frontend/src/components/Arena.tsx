@@ -1,5 +1,8 @@
 "use client";
 
+import { Showcase } from "./Showcase";
+import { MatchLobby } from "./MatchLobby";
+
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Board } from "./Board";
@@ -245,11 +248,14 @@ export function Arena() {
   const [viewPly, setViewPly] = useState<number | null>(null);
   const [dismissedResult, setDismissedResult] = useState<string | null>(null);
   const [tab, setTab] = useState<MobileTab>("moves");
+  const [showShowcase, setShowShowcase] = useState(true);
 
   // On load: attach to the active match, else show the most recent one (read-only replay).
   useEffect(() => {
     let cancelled = false;
     const latest = async (): Promise<MatchState | null> => {
+      const shared = new URLSearchParams(window.location.search).get("match");
+      if (shared) return api.getMatch(shared);
       const active = await api.active();
       if (active) return active;
       const list = await api.listMatches().catch(() => []);
@@ -272,7 +278,7 @@ export function Arena() {
     };
   }, [probeNonce]);
 
-  const { state: match, connection, lastInvalid } = useMatchSocket(matchId, initial);
+  const { state: match, connection, lastInvalid, lastError } = useMatchSocket(matchId, initial);
   const game = match?.current ?? null;
   const maxPly = game?.moves.length ?? 0;
 
@@ -339,7 +345,7 @@ export function Arena() {
   };
 
   const onReset = async () => {
-    if (match && (match.status === "running" || match.status === "paused" || match.status === "pending")) {
+    if (match?.can_control && (match.status === "running" || match.status === "paused" || match.status === "pending")) {
       await act(() => api.stop(match.match_id));
     }
     setMatchId(null);
@@ -394,6 +400,45 @@ export function Arena() {
         <MatchHeadline match={match} connection={connection} />
       </Header>
 
+      <section className="mx-auto max-w-[1480px] px-6 py-6">
+        <p className="label-caps">An engineering project by Emmanuel</p>
+        <h1 className="mt-2 font-serif text-3xl sm:text-4xl">A chessboard for testing AI.</h1>
+        <p className="mt-3 max-w-3xl text-sm leading-relaxed text-ink-3">
+          Watch language models compete with validated moves, independent Stockfish analysis, and reproducible metrics.
+          Built with FastAPI, Next.js, WebSockets, and SQLite. Try free bots or bring your own API key.
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
+          <button type="button" onClick={() => setDialogOpen(true)} className="rounded-lg bg-ink px-4 py-2 text-canvas">Start a private match</button>
+          <button type="button" onClick={() => setShowShowcase(!showShowcase)} className="text-amber">
+            {showShowcase ? "Hide showcase" : "Watch showcase"}
+          </button>
+          <a href="https://github.com/MannyYebz/modelmate" target="_blank" rel="noreferrer" className="text-ink-3">Code & architecture ↗</a>
+        </div>
+        <p className="mt-3 text-xs text-ink-4">Free demo: live startup may take a minute. History resets on server restarts. API charges belong to the key owner.</p>
+      </section>
+      {showShowcase && <Showcase />}
+      <MatchLobby onSelect={onCreated} />
+      {lastError && <p role="alert" className="px-6 text-sm text-rose-300">{lastError}</p>}
+      {match && (
+        <section className="mx-auto flex max-w-[1480px] flex-wrap items-center gap-4 px-6 py-3 text-sm">
+          <span>{match.public ? "Public · anyone can watch" : "Private · only this browser"}</span>
+          {match.can_control && (
+            <button type="button" disabled={busy} className="text-amber"
+              onClick={() => {
+                if (!match.public && !window.confirm("Make this match, its moves, commentary and results visible to everyone? Downloaded copies cannot be recalled.")) return;
+                void act(() => api.visibility(match.match_id, !match.public));
+              }}>{match.public ? "Make private" : "Make public"}</button>
+          )}
+          {match.public && <button type="button" className="text-amber" onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(`${window.location.origin}/?match=${match.match_id}`);
+              setActionError("Public match link copied.");
+            } catch { setActionError("Could not copy the link. Please allow clipboard access."); }
+          }}>Copy public link</button>}
+          {!match.can_control && <span className="text-ink-3">Spectator mode · controls belong to the owner</span>}
+        </section>
+      )}
+
       <main className="mx-auto grid max-w-[1480px] grid-cols-1 gap-4 px-3 pb-10 pt-2 sm:px-6 lg:grid-cols-[minmax(270px,310px)_minmax(0,1fr)_minmax(290px,340px)] lg:gap-6 lg:pt-4">
         {/* Left — White */}
         <aside className="hidden flex-col gap-4 lg:flex">
@@ -433,7 +478,7 @@ export function Arena() {
 
           <div className="flex w-full flex-col items-center justify-between gap-x-3 gap-y-2 sm:flex-row sm:flex-wrap lg:pl-[36px]">
             <MatchControls
-              status={match?.status ?? null}
+              status={match?.can_control ? match.status : null}
               busy={busy}
               onNew={() => setDialogOpen(true)}
               onPause={() => match && act(() => api.pause(match.match_id))}

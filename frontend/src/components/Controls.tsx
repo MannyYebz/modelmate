@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { MatchStatus } from "@/lib/types";
+import { downloadPrivate } from "@/lib/api";
 
 const Icon = {
   first: <path d="M6 5v14M18 6l-8 6 8 6V6z" />,
@@ -134,6 +135,7 @@ export function MoveNav({ ply, maxPly, live, onGo, onLive, onFlip, pgnUrl }: Nav
       {pgnUrl ? (
         <a
           href={pgnUrl}
+          onClick={(event) => { event.preventDefault(); void downloadPrivate(pgnUrl); }}
           download
           className="inline-flex h-9 items-center gap-1.5 rounded-[9px] px-2 text-[13px] font-medium text-ink-3 transition-colors hover:bg-surface-3 hover:text-ink"
           title="Download PGN"

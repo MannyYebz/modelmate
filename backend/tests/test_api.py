@@ -1,5 +1,7 @@
 """API + WebSocket integration with free agents."""
 
+import secrets
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -11,6 +13,7 @@ from modelmate.config import get_settings
 def client(tmp_path):
     app = create_app(database_url=f"sqlite:///{tmp_path}/test.db")
     with TestClient(app) as c:
+        c.headers["X-ModelMate-Session"] = secrets.token_urlsafe(32)
         yield c
 
 
@@ -41,6 +44,7 @@ def test_full_match_over_websocket_and_exports(client):
     mid = match["match_id"]
     seen = set()
     with client.websocket_connect(f"/ws/matches/{mid}") as ws:
+        ws.send_json({"token": client.headers["X-ModelMate-Session"]})
         first = ws.receive_json()
         assert first["type"] == "state"
         final = None

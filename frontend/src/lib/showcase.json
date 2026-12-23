@@ -1,0 +1,8 @@
+{
+  "seed": 7,
+  "white": "Greedy Bot",
+  "black": "Random",
+  "result": "1-0",
+  "termination": "checkmate",
+  "moves": ["c2c4", "e7e6", "d2d4", "d8g5", "c1g5", "f7f6", "g5f4", "f8c5", "d4c5", "b8c6", "f4c7", "d7d5", "c4d5", "g8h6", "d5c6", "e8f8", "c7d6", "f8g8", "e2e4", "h6f7", "d1d4", "b7b5", "c5b6", "f7d6", "d4d6", "h7h6", "d6d8", "g8h7", "f1c4", "e6e5", "c4g8", "h8g8", "d8d5", "a7b6", "d5d2", "a8a7", "b1c3", "a7e7", "f2f4", "e7a7", "f4e5", "c8e6", "c3d5", "e6g4", "e5f6", "g8b8", "d2f4", "g7f6", "f4b8", "a7c7", "d5c7", "f6f5", "b8b6", "h7h8", "b6d4", "h8h7", "d4d7", "h7g6", "e4f5", "g4f5", "d7d6", "g6h5", "d6d1", "f5g4", "d1d5", "g4f5", "d5f5", "h5h4", "g1f3"]
+}

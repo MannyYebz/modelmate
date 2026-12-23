@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..config import get_settings
+from ..config import Settings, get_settings
 from ..logging_setup import get_logger
 from .base import AgentError, AgentResponse, ChessAgent, MoveRequest, Usage
 from .prompt import MOVE_SCHEMA, SYSTEM_PROMPT, build_user_prompt, parse_move_response
@@ -38,13 +38,23 @@ class LLMAgent(ChessAgent):
         d.update(reasoning_effort=self.reasoning_effort, max_output_tokens=self.max_output_tokens)
         return d
 
+    async def close(self) -> None:
+        client = getattr(self, "_client", None)
+        if client:
+            try:
+                await client.close()
+            finally:
+                client.api_key = ""
+                self._client = None
+
 
 class OpenAIAgent(LLMAgent):
     kind = "openai"
     provider = "openai"
 
-    def __init__(self, label: str = "OpenAI", model: str | None = None, **kw: Any):
-        s = get_settings()
+    def __init__(self, label: str = "OpenAI", model: str | None = None,
+                 settings: Settings | None = None, **kw: Any):
+        s = settings or get_settings()
         super().__init__(label=label, model=model or s.openai_model, **kw)
         from openai import AsyncOpenAI
 
@@ -70,7 +80,7 @@ class OpenAIAgent(LLMAgent):
         try:
             resp = await self._client.responses.create(**params)
         except openai.AuthenticationError as e:
-            raise AgentError(f"OpenAI authentication failed: {e.message}", retryable=False) from e
+            raise AgentError("OpenAI authentication failed", retryable=False) from e
         except openai.NotFoundError as e:
             raise AgentError(f"OpenAI model not found: {self.model}", retryable=False) from e
         except openai.RateLimitError as e:
@@ -98,8 +108,9 @@ class AnthropicAgent(LLMAgent):
     kind = "anthropic"
     provider = "anthropic"
 
-    def __init__(self, label: str = "Claude", model: str | None = None, **kw: Any):
-        s = get_settings()
+    def __init__(self, label: str = "Claude", model: str | None = None,
+                 settings: Settings | None = None, **kw: Any):
+        s = settings or get_settings()
         super().__init__(label=label, model=model or s.anthropic_model, **kw)
         import anthropic
 

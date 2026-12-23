@@ -171,3 +171,10 @@ cd frontend && npm run lint && npm run build
 - [ROADMAP.md](ROADMAP.md): milestones
 - [PROGRESS.md](PROGRESS.md): what's done and verified
 - [docs/METRICS.md](docs/METRICS.md): how every metric is calculated
+# Portfolio launch
+
+Private-by-default browser sessions, opt-in public spectating, visitor-supplied
+API keys, and an instant offline showcase are available. See
+[the free-hosting guide](docs/DEPLOYMENT.md) for deployment, privacy guarantees,
+resource limits, and the launch checklist. Chat subscriptions do not automatically
+provide API access. This is a hobby demo; free-hosted history is temporary.

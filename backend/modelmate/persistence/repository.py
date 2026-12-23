@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
-from .models import GameRow, InvalidAttemptRow, MatchRow, MoveRow
+from .models import GameRow, InvalidAttemptRow, MatchAccessRow, MatchRow, MoveRow
 
 
 def _ts(t: float | None) -> datetime | None:
@@ -21,6 +21,29 @@ class Repository:
     def session(self) -> Session:
         return self._factory()
 
+    def claim_match(self, match_id: str, owner: str) -> None:
+        with self.session() as session, session.begin():
+            session.add(MatchAccessRow(match_id=match_id, owner=owner, public=False))
+
+    def access(self, match_id: str) -> MatchAccessRow | None:
+        with self.session() as session:
+            return session.get(MatchAccessRow, match_id)
+
+    def visible_ids(self, owner: str | None, public_only: bool = False) -> set[str]:
+        with self.session() as session:
+            query = select(MatchAccessRow)
+            if public_only or not owner:
+                query = query.where(MatchAccessRow.public.is_(True))
+            else:
+                query = query.where((MatchAccessRow.owner == owner) | MatchAccessRow.public.is_(True))
+            return {row.match_id for row in session.scalars(query)}
+
+    def set_public(self, match_id: str, public: bool) -> None:
+        with self.session() as session, session.begin():
+            row = session.get(MatchAccessRow, match_id)
+            if row:
+                row.public = public
+
     # ---------------------------------------------------------------- matches
     def create_match(self, match_id: str, config: dict, tournament_id: str | None = None) -> None:
         with self.session() as s, s.begin():
@@ -32,9 +55,12 @@ class Repository:
             if row:
                 row.status, row.total_cost_usd = status, total_cost_usd
 
-    def list_matches(self, limit: int = 50) -> list[dict]:
+    def list_matches(self, limit: int = 50, visible_ids: set[str] | None = None) -> list[dict]:
         with self.session() as s:
-            rows = s.scalars(select(MatchRow).options(selectinload(MatchRow.games))
+            query = select(MatchRow)
+            if visible_ids is not None:
+                query = query.where(MatchRow.id.in_(visible_ids))
+            rows = s.scalars(query.options(selectinload(MatchRow.games))
                              .order_by(MatchRow.created_at.desc()).limit(limit)).all()
             return [{"match_id": r.id, "status": r.status, "created_at": int(r.created_at.timestamp() * 1000),
                      "white_label": r.config.get("white", {}).get("label") or r.config.get("white", {}).get("kind"),

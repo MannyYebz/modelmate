@@ -65,7 +65,7 @@ async def test_tournament_preserves_per_match_cap(monkeypatch, match_cap, tourna
         async def choose_move(self, request):
             return AgentResponse(move=request.legal_moves_uci[0], usage=Usage(cost_usd=0.1))
 
-    monkeypatch.setattr("modelmate.manager._build_agent", lambda spec, seed: CostedAgent(spec.label))
+    monkeypatch.setattr("modelmate.manager._build_agent", lambda spec, seed, settings=None: CostedAgent(spec.label))
     config = tournament_module.TournamentConfig(
         participants=[AgentSpec(kind="random", label="A"), AgentSpec(kind="random", label="B")],
         games_per_pairing=1,

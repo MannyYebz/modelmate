@@ -88,12 +88,15 @@ register(AgentKindInfo("llamacpp", "Local LLM (llama.cpp)", "local", False, Llam
 
 def create_agent(kind: str, *, model: str | None = None, label: str | None = None,
                  reasoning_effort: str | None = None, max_output_tokens: int | None = None,
-                 options: dict | None = None, seed: int | None = None) -> ChessAgent:
+                 options: dict | None = None, seed: int | None = None,
+                 settings: Settings | None = None) -> ChessAgent:
     info = get_info(kind)
-    reason = info.availability(get_settings())
+    reason = info.availability(settings or get_settings())
     if reason:
         raise ValueError(f"Agent '{kind}' unavailable: {reason}")
     kwargs: dict = dict(options or {})
+    if settings is not None and kind in ("openai", "anthropic"):
+        kwargs["settings"] = settings
     if label:
         kwargs["label"] = label
     if kind in ("random", "heuristic"):

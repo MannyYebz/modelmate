@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: modelmate-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: off
+    envVars:
+      - key: PUBLIC_DEMO
+        value: "true"
+      - key: ALLOW_PAID_API
+        value: "false"
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        value: sqlite:////app/data/modelmate.db
+      - key: STOCKFISH_HASH_MB
+        value: "16"
+      - key: DEMO_MAX_LIVE_MATCHES
+        value: "2"
+      - key: DEMO_MAX_MATCHES
+        value: "200"
+  - type: web
+    name: modelmate
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: out
+    autoDeployTrigger: off
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: STATIC_EXPORT
+        value: "true"
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
+    headers:
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY

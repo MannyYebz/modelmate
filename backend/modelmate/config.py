@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     log_level: str = "INFO"
     log_json: bool = False
+    public_demo: bool = False
+    demo_max_live_matches: int = Field(default=2, ge=1, le=10)
+    demo_max_matches: int = Field(default=200, ge=1)
 
     # --- storage ----------------------------------------------------------------
     database_url: str = "sqlite:///./data/modelmate.db"

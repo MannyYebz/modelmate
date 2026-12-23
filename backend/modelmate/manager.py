@@ -10,6 +10,7 @@ from typing import Any
 
 from .agents.base import ChessAgent
 from .agents.registry import create_agent
+from .config import Settings
 from .controller.game import Budget, GameController
 from .evaluator.stockfish_eval import SpectatorEvaluator
 from .logging_setup import get_logger
@@ -20,14 +21,14 @@ from .tracking import log_game_to_mlflow
 log = get_logger(__name__)
 
 
-def _build_agent(spec: AgentSpec, seed: int | None) -> ChessAgent:
+def _build_agent(spec: AgentSpec, seed: int | None, settings: Settings | None = None) -> ChessAgent:
     return create_agent(spec.kind, model=spec.model, label=spec.label, reasoning_effort=spec.reasoning_effort,
-                        max_output_tokens=spec.max_output_tokens, options=spec.options, seed=seed)
+                        max_output_tokens=spec.max_output_tokens, options=spec.options, seed=seed, settings=settings)
 
 
 class MatchRunner:
     def __init__(self, config: MatchConfig, repo: Repository | None, match_id: str | None = None,
-                 tournament_id: str | None = None):
+                 tournament_id: str | None = None, settings: Settings | None = None):
         self.match_id = match_id or str(uuid.uuid4())
         self.config = config
         self.repo = repo
@@ -37,8 +38,8 @@ class MatchRunner:
         self.error: str | None = None
         self.budget = Budget(config.max_cost_usd)
         seed = config.seed
-        self.agent_a = _build_agent(config.white, seed)
-        self.agent_b = _build_agent(config.black, None if seed is None else seed + 1)
+        self.agent_a = _build_agent(config.white, seed, settings)
+        self.agent_b = _build_agent(config.black, None if seed is None else seed + 1, settings)
         if self.agent_a.label == self.agent_b.label:
             self.agent_a.label += " A"
             self.agent_b.label += " B"
@@ -50,6 +51,8 @@ class MatchRunner:
         self._stop = False
         self._paused = False
         self.task: asyncio.Task | None = None
+        self._lifetime_seconds = 900 if settings and settings.public_demo else None
+        self._deadline: asyncio.TimerHandle | None = None
 
     # ------------------------------------------------------------- pub/sub
     def subscribe(self) -> asyncio.Queue:
@@ -114,6 +117,8 @@ class MatchRunner:
         if self.repo:
             self.repo.create_match(self.match_id, self.config.model_dump(mode="json"), self.tournament_id)
         self.task = asyncio.create_task(self.run(), name=f"match-{self.match_id}")
+        if self._lifetime_seconds:
+            self._deadline = asyncio.get_running_loop().call_later(self._lifetime_seconds, self.stop)
         return self.task
 
     # ------------------------------------------------------------- main
@@ -142,9 +147,11 @@ class MatchRunner:
             if self.status in ("running", "paused"):
                 self.status = "finished"
         except Exception as e:  # noqa: BLE001
-            log.exception("match_failed", match_id=self.match_id)
-            self.status, self.error = "error", str(e)
+            log.error("match_failed", match_id=self.match_id, error_type=type(e).__name__)
+            self.status, self.error = "error", "Match failed; please try again."
         finally:
+            if self._deadline:
+                self._deadline.cancel()
             await self._close()
             if self.repo:
                 await asyncio.to_thread(self.repo.update_match, self.match_id, self.status, self.budget.spent_usd)
@@ -190,15 +197,21 @@ class MatchManager:
         self.repo = repo
         self.matches: dict[str, MatchRunner] = {}
         self.active_id: str | None = None
+        self.active_by_owner: dict[str, str] = {}
 
-    def create(self, config: MatchConfig) -> MatchRunner:
-        runner = MatchRunner(config, self.repo)
+    def create(self, config: MatchConfig, owner: str | None = None,
+               settings: Settings | None = None) -> MatchRunner:
+        runner = (MatchRunner(config, self.repo) if settings is None
+                  else MatchRunner(config, self.repo, settings=settings))
         runner.start()
         # One live match at a time keeps API spend and engine load predictable.
-        if self.active_id and (active := self.matches.get(self.active_id)) and active.status in ("running", "paused"):
+        active_id = self.active_by_owner.get(owner) if owner else self.active_id
+        if active_id and (active := self.matches.get(active_id)) and active.status in ("running", "paused"):
             active.stop()
         self.matches[runner.match_id] = runner
         self.active_id = runner.match_id
+        if owner:
+            self.active_by_owner[owner] = runner.match_id
         return runner
 
     def get(self, match_id: str) -> MatchRunner | None:
@@ -212,4 +225,7 @@ class MatchManager:
             m.stop()
         tasks = [m.task for m in self.matches.values() if m.task and not m.task.done()]
         if tasks:
-            await asyncio.wait(tasks, timeout=5)
+            _, pending = await asyncio.wait(tasks, timeout=5)
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)

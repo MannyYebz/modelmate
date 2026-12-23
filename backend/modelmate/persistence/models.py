@@ -27,6 +27,13 @@ class MatchRow(Base):
     games: Mapped[list[GameRow]] = relationship(back_populates="match", cascade="all, delete-orphan")
 
 
+class MatchAccessRow(Base):
+    __tablename__ = "match_access"
+    match_id: Mapped[str] = mapped_column(ForeignKey("matches.id"), primary_key=True)
+    owner: Mapped[str] = mapped_column(String(64), index=True)
+    public: Mapped[bool] = mapped_column(default=False)
+
+
 class GameRow(Base):
     __tablename__ = "games"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
