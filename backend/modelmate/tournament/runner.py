@@ -63,9 +63,10 @@ async def run_tournament(cfg: TournamentConfig, repo: Repository | None) -> dict
         if remaining is not None and remaining <= 0:
             log.warning("tournament_budget_exhausted", tournament_id=tid)
             break
+        caps = [cap for cap in (cfg.base.max_cost_usd, remaining) if cap is not None]
         match_cfg = cfg.base.model_copy(update={
             "white": cfg.participants[a], "black": cfg.participants[b], "num_games": n,
-            "alternate_colors": True, "start_fen": fen, "max_cost_usd": remaining,
+            "alternate_colors": True, "start_fen": fen, "max_cost_usd": min(caps) if caps else None,
             "seed": None if cfg.seed is None else cfg.seed + i,
         })
         runner = MatchRunner(match_cfg, repo, tournament_id=tid)

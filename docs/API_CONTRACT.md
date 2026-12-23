@@ -170,6 +170,10 @@ export interface MatchState {            // GET /api/matches/{id}  and WS "state
 
 "Reset" in the UI = `stop` the active match then clear local board state (or start a new match).
 
+Pause lets an already-running agent request finish, but blocks all new requests, including retries,
+until resume. Stop also releases a paused retry so it can terminate without another agent call.
+A rejected replacement match leaves the currently active match running.
+
 ## WebSocket `ws://localhost:8000/ws/matches/{match_id}`
 
 Server -> client messages, all JSON `{type, ...}`:

@@ -54,6 +54,8 @@ def resolve_move(board: chess.Board, text: str) -> tuple[chess.Move, str | None]
         raise ValueError(f"'{raw}' is not a legal move in this position")
     try:
         move = board.parse_san(raw)
+        if move not in board.legal_moves:
+            raise chess.IllegalMoveError(f"'{raw}' is not a legal move in this position")
         return move, f"SAN '{raw}' normalised to UCI '{move.uci()}'"
     except (chess.IllegalMoveError, chess.AmbiguousMoveError):
         raise ValueError(f"'{raw}' is not a legal move in this position") from None
@@ -258,6 +260,10 @@ class GameController:
         last_kind = "illegal"
 
         for attempt in range(1, max_attempts + 1):
+            await self._resume.wait()
+            if self._stop:
+                self._end("*", "stopped")
+                return
             if self.budget.exceeded:
                 self._end("*", "budget_exceeded")
                 return

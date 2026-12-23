@@ -62,6 +62,8 @@ harmonic blend, so the numbers won't match it exactly.)
 - **Spending limit**: before each agent call the controller checks cumulative estimated spend against
   `max_cost_usd`. Once the cap is reached, the game ends with termination `budget_exceeded`. A single in-flight
   call can overshoot the cap by at most one response.
+- Tournaments preserve the per-match cap in `base.max_cost_usd`. Each match uses the smaller of that
+  cap and the remaining tournament budget; an absent cap does not override a configured one.
 
 ## Elo estimate
 - Bradley–Terry maximum-likelihood fit on the Elo scale (400·log10), via minorise–maximise iterations.
@@ -70,6 +72,8 @@ harmonic blend, so the numbers won't match it exactly.)
 - **95% interval**: nonparametric bootstrap. Games are resampled with replacement 200 times, the model is
   refit each time, and the 2.5th–97.5th percentiles are reported.
 - Shown only for participants with **≥ 10 finished games**. Below that, the UI shows "insufficient games".
+- Games with the same `participant_id` on both sides are excluded from Elo fitting, bootstrap intervals,
+  and the ten-game eligibility count. They remain in descriptive game statistics.
 
 ## Experimental configuration
 Every game row stores the full `MatchConfig`: mode, time control, eval depth, seed, starting FEN,

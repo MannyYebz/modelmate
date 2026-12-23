@@ -192,13 +192,13 @@ class MatchManager:
         self.active_id: str | None = None
 
     def create(self, config: MatchConfig) -> MatchRunner:
+        runner = MatchRunner(config, self.repo)
+        runner.start()
         # One live match at a time keeps API spend and engine load predictable.
         if self.active_id and (active := self.matches.get(self.active_id)) and active.status in ("running", "paused"):
             active.stop()
-        runner = MatchRunner(config, self.repo)
         self.matches[runner.match_id] = runner
         self.active_id = runner.match_id
-        runner.start()
         return runner
 
     def get(self, match_id: str) -> MatchRunner | None:

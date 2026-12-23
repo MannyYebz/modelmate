@@ -18,6 +18,7 @@ MIN_GAMES_FOR_ELO = 10
 
 
 def fit_ratings(games: Sequence[GameResult], iterations: int = 200) -> dict[str, float]:
+    games = [game for game in games if game[0] != game[1]]
     players = sorted({p for g in games for p in g[:2]})
     if not players:
         return {}
@@ -46,11 +47,12 @@ def fit_ratings(games: Sequence[GameResult], iterations: int = 200) -> dict[str,
 
 def elo_with_uncertainty(games: Sequence[GameResult], samples: int = 200, seed: int = 0) -> dict[str, dict]:
     """Return {player: {elo, ci_low, ci_high, games}}; elo is None below MIN_GAMES_FOR_ELO."""
-    counts: dict[str, int] = {}
+    counts: dict[str, int] = {participant: 0 for game in games for participant in game[:2]}
+    games = [game for game in games if game[0] != game[1]]
     for w, b, _ in games:
         counts[w] = counts.get(w, 0) + 1
         counts[b] = counts.get(b, 0) + 1
-    if len(counts) < 2:
+    if not games:
         return {p: {"elo": None, "ci_low": None, "ci_high": None, "games": n} for p, n in counts.items()}
     point = fit_ratings(games)
     rng = random.Random(seed)

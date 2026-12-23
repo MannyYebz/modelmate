@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from modelmate.api.app import create_app
+from modelmate.config import get_settings
 
 
 @pytest.fixture
@@ -75,9 +76,13 @@ def test_pause_resume_stop(client):
     assert client.get("/api/matches/active").json()["match_id"] == mid
 
 
-def test_post_game_review(client):
+@pytest.mark.parametrize("eval_enabled", [False, True])
+def test_post_game_review(client, eval_enabled):
+    if eval_enabled and not get_settings().resolved_stockfish_path():
+        pytest.skip("stockfish not installed")
     cfg = {"white": {"kind": "heuristic", "options": {"think_ms": 0}},
-           "black": {"kind": "random", "options": {"think_ms": 0}}, "move_delay_ms": 0, "eval_depth": 6, "seed": 2}
+           "black": {"kind": "random", "options": {"think_ms": 0}}, "move_delay_ms": 0, "eval_depth": 6,
+           "eval_enabled": eval_enabled, "seed": 2}
     mid = client.post("/api/matches", json=cfg).json()["match_id"]
     import time
     for _ in range(300):
@@ -87,5 +92,6 @@ def test_post_game_review(client):
         time.sleep(0.1)
     gid = st["games"][0]["game_id"]
     rv = client.get(f"/api/games/{gid}/review").json()
-    assert set(rv["sides"]) == {"white", "black"} and rv["key_moments"]
+    assert set(rv["sides"]) == {"white", "black"}
+    assert bool(rv["key_moments"]) is eval_enabled
     assert all(k["cp_loss"] is not None for k in rv["key_moments"])
